@@ -824,9 +824,9 @@ function render(dt){
   const stroke=(p,c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke(p);};
   drawSky(stroke);drawGround(stroke);
   // range: center line and distance markers
-  const rl=new Path2D(),rm=new Path2D(),labels=[],far=MAPS[S.map].space?6000:2000;
+  const rl=new Path2D(),rm=new Path2D(),labels=[],far=MAPS[S.map].space?7000:3500;
   {let prev=null;for(let d=0;d<=far;d+=10){const q=[0,gnd(0,d)+.03,d];if(prev)seg(rl,prev,q);prev=q;}}
-  for(let d=50;d<=far;d+=50){if(Math.abs(d-CAM.z)>900)continue;const w=d%100?8:16,y=gnd(0,d)+.03;seg(d%100?rm:rl,[-w,gnd(-w,d)+.03,d],[w,gnd(w,d)+.03,d]);labels.push([d,[-w-1,y+.3,d]]);}
+  for(let d=50;d<=far;d+=50){if(Math.abs(d-CAM.z)>(G.zoomK>1.5?2600:900))continue;const w=d%100?8:16,y=gnd(0,d)+.03;seg(d%100?rm:rl,[-w,gnd(-w,d)+.03,d],[w,gnd(w,d)+.03,d]);labels.push([d,[-w-1,y+.3,d]]);}
   stroke(rm,S.night?'rgba(242,194,48,.55)':'rgba(194,122,18,.55)',1.2);stroke(rl,S.night?'rgba(242,194,48,.85)':'rgba(194,122,18,.85)',1.5);
   drawScenery(stroke);
   // best flag, old landing marks
@@ -864,7 +864,7 @@ function render(dt){
   for(const c in byCol)stroke(byCol[c],c,1.8);
   // marker labels
   ctx.font='700 11px '+getComputedStyle(document.body).fontFamily;ctx.fillStyle=S.night?'rgba(242,194,48,.95)':'rgba(150,95,20,.9)';ctx.textAlign='right';
-  for(const [d,p] of labels){const s=scr(p[0],p[1],p[2]);if(!s||s[2]>500)continue;ctx.fillText(d+' m',s[0],s[1]);}
+  for(const [d,p] of labels){const s=scr(p[0],p[1],p[2]);if(!s||s[2]>(G.zoomK>1.5?2600:500))continue;ctx.fillText(d+' m',s[0],s[1]);}
   if(S.mode==='siege'&&G.wall){const s=scr(-WCOLS*BLK/2-1,10,G.wall.d);if(s){ctx.fillStyle='#2a62b0';ctx.fillText(G.wall.d+' m',s[0],s[1]);}}
   drawClouds();drawWeather(dt);
   drawHandles();drawGuideLabel();drawReplayText();
@@ -1220,7 +1220,8 @@ const TT={
   potty:{n:'Porta potty',m:80,h:[.55,1.1,.55],pay:20,col:'#2a62b0'},
   bale:{n:'Hay bale',m:30,h:[.5,.4,1],pay:6,col:'#c9a227'},
   pickup:{n:'Moving pickup',m:2000,h:[.95,.9,2.7],pay:60,col:'#c8362b'},
-  trailer:{n:'Trailer',m:700,h:[1,.35,2.2],pay:30,col:'#6b6f75'}
+  trailer:{n:'Trailer',m:700,h:[1,.35,2.2],pay:30,col:'#6b6f75'},
+  barn:{n:'Barn',m:40000,h:[6,4,9],pay:150,col:'#c8362b'}
 };
 G.targets=[];
 function newTargets(){
@@ -1265,6 +1266,21 @@ function newTargets(){
     add('cont',-3,300,0,0,'cont650');for(let row=0;row<4;row++)for(let i=0;i<=row;i++)add('pin',6+(i-row/2)*.9,330+row*.8,0,0,'pins300');
     for(let i=0;i<30;i++){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*3;add('manq',-4+Math.cos(a)*r,395+Math.sin(a)*r,Math.random()*6.283,0,'pile95',true);}
   }
+  // the far field: a cluster of stuff every so often all the way out
+  {const zEnd=city?880:3000,zStart=city?470:760;let barnN=0;
+   for(let z=zStart;z<=zEnd;z+=city?45:55){const k=Math.floor(rnd(z*.37)*9),x=city?(rnd(z+.4)-.5)*16:(rnd(z+.4)-.5)*70,grp='far'+z;
+    if(!city&&(z-zStart)%550<55){add('barn',x*.5,z+20,rnd(z)*.6,0,barnN++===0?'barn1':'');}
+    switch(k){
+      case 0:for(let i=0;i<3;i++)add('crate',x-1.2+i*1.2,z,0,0,grp);add('crate',x-.6,z,.2,1,grp);add('crate',x+.6,z,.1,1,grp);add('crate',x,z,.3,2,grp);break;
+      case 1:for(let i=0;i<6;i++)add('barrel',x+(i%3)*.7,z+Math.floor(i/3)*.7,0,0,grp);break;
+      case 2:for(let r=0;r<4;r++)for(let c=0;c<5;c++)add('manq',x-3.2+c*1.6,z+r*1.7,0,0,grp);break;
+      case 3:add('car',x-2,z,.3,0,grp);add('car',x+2.5,z+3,-.5,0,grp);break;
+      case 4:if(city){add('bus',x,z,0,0,grp);break;}add('cont',x,z,rnd(z)*1.5,0,grp);add('crate',x,z,.2,2.6,grp);add('barrel',x+.6,z+1.2,0,2.6,grp);break;
+      case 5:add('bus',x,z,rnd(z+1)*3,0,grp);break;
+      case 6:for(let i=0;i<4;i++)add('potty',x-2+i*1.3,z,0,0,grp);break;
+      case 7:for(let row=0;row<4;row++)for(let i=0;i<=row;i++)add('pin',x+(i-row/2)*.9,z+row*.8,0,0,grp);break;
+      default:for(let i=0;i<4;i++)add('bale',x+(i%2)*1.1,z,1.57,Math.floor(i/2)*.8,grp);for(let i=0;i<3;i++)add('manq',x+3+i*1.2,z,0,0,grp);}
+   }}
   // a pickup towing a trailer of crates back and forth across the range
   G.movers=[];
   if(S.map!=='canyon'){const z=city?165:185;const tr=add('pickup',0,z,Math.PI/2),tl=add('trailer',-6.2,z,Math.PI/2),rid=[];
@@ -1321,7 +1337,7 @@ function stepTargets(dt){
 function tp(t,x,y,z){const B=t.B,c=t.c;return[c[0]+B[0][0]*x+B[1][0]*y+B[2][0]*z,c[1]+B[0][1]*x+B[1][1]*y+B[2][1]*z,c[2]+B[0][2]*x+B[1][2]*y+B[2][2]*z];}
 function drawTargets(stroke){
   if(S.mode==='siege')return;const P={};
-  for(const t of G.targets){if(Math.abs(t.c[0]-CAM.x)>500||Math.abs(t.c[2]-CAM.z)>650)continue;const d=TT[t.t],h=d.h,p=(P[d.col]=P[d.col]||new Path2D());
+  const cullZ=G.zoomK>1.5?2600:900;for(const t of G.targets){if(Math.abs(t.c[0]-CAM.x)>500||Math.abs(t.c[2]-CAM.z)>cullZ)continue;const d=TT[t.t],h=d.h,p=(P[d.col]=P[d.col]||new Path2D());
     const L=(x,y,z)=>tp(t,x,y,z);
     if(t.t==='crate'){box(p,t.c,h,t.B);seg(p,L(-h[0],-h[1],h[2]),L(h[0],h[1],h[2]));seg(p,L(-h[0],-h[1],-h[2]),L(h[0],h[1],-h[2]));seg(p,L(h[0],-h[1],-h[2]),L(h[0],h[1],h[2]));}
     else if(t.t==='barrel'){const pts=k=>{const o=[];for(let i=0;i<14;i++){const a=i/14*6.283;o.push(L(Math.cos(a)*h[0],k,Math.sin(a)*h[0]));}return o;};
@@ -1334,6 +1350,8 @@ function drawTargets(stroke){
     else if(t.t==='pickup'){box(p,L(0,-.2,0),[h[0],.45,h[2]],t.B);box(p,L(0,.55,.6),[h[0]*.92,.35,.8],t.B);seg(p,L(-h[0],.25,-.6),L(-h[0],.25,-h[2]));seg(p,L(h[0],.25,-.6),L(h[0],.25,-h[2]));
       const f=[t.B[2][0],t.B[2][1],t.B[2][2]],u=[t.B[1][0],t.B[1][1],t.B[1][2]];for(const a of[-1,1])for(const b of[-1,1])circ(p,L(a*h[0],-h[1]+.38,b*1.7),.38,f,u,12);}
     else if(t.t==='trailer'){box(p,t.c,h,t.B);seg(p,L(0,0,h[2]),L(0,0,h[2]+1.1));const f=[t.B[2][0],t.B[2][1],t.B[2][2]],u=[t.B[1][0],t.B[1][1],t.B[1][2]];for(const a of[-1,1])circ(p,L(a*h[0],-.1,0),.33,f,u,12);}
+    else if(t.t==='barn'){box(p,t.c,h,t.B);const ry=h[1]+3.2;for(const z of[-h[2],h[2]])poly(p,[L(-h[0],h[1],z),L(0,ry,z),L(h[0],h[1],z)]);seg(p,L(0,ry,-h[2]),L(0,ry,h[2]));
+      for(const s of[-1,1])seg(p,L(s*h[0],h[1],-h[2]),L(s*h[0],h[1],h[2]));poly(p,[L(-2,-h[1],h[2]),L(-2,1,h[2]),L(2,1,h[2]),L(2,-h[1],h[2])]);seg(p,L(-2,-h[1],h[2]),L(2,1,h[2]));seg(p,L(2,-h[1],h[2]),L(-2,1,h[2]));}
     else if(t.t==='bus'){box(p,t.c,h,t.B);for(let i=-4;i<=4;i++){const z=i/4.6*h[2];for(const s of[-1,1])poly(p,[L(s*h[0],.1,z-.4),L(s*h[0],h[1]*.8,z-.4),L(s*h[0],h[1]*.8,z+.4),L(s*h[0],.1,z+.4)],true);}
       const f=[t.B[2][0],t.B[2][1],t.B[2][2]],u=[t.B[1][0],t.B[1][1],t.B[1][2]];for(const a of[-1,1])for(const b of[-1,1])circ(p,L(a*h[0],-h[1],b*h[2]*.7),.5,f,u,12);}
     else if(t.t==='pin'){const r=[t.B[0][0],t.B[0][1],t.B[0][2]],f=[t.B[2][0],t.B[2][1],t.B[2][2]];const prof=[[-h[1],.12],[-h[1]*.6,.2],[-h[1]*.1,.22],[h[1]*.35,.1],[h[1]*.6,.12],[h[1]*.9,.1],[h[1],.04]];
@@ -1417,7 +1435,8 @@ const JOBS=[
   {g:'pins300',t:'Bowl a strike on the giant pins',all:true,pay:300},
   {g:'pyr390',t:'Knock down the whole crate pyramid',all:true,pay:250},
   {g:'bus470',t:'Shove the school bus',pay:400},
-  {g:'cont650',t:'Hit the far container',pay:500}
+  {g:'cont650',t:'Hit the far container',pay:500},
+  {g:'barn1',t:'Hit the barn',pay:800}
 ];
 function knocked(t){return Math.hypot(t.c[0]-t.home[0],t.c[1]-t.home[1],t.c[2]-t.home[2])>.5||t.B[1][1]<.85;}
 function jobDone(j){const ts=G.targets.filter(t=>t.grp===j.g);if(!ts.length)return false;
